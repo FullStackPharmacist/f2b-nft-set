@@ -5,7 +5,7 @@ LDFLAGS ?=
 LDLIBS = $(shell pkg-config --libs libnftnl libmnl)
 CFLAGS += $(shell pkg-config --cflags libnftnl libmnl)
 
-.PHONY: all test clean install
+.PHONY: all test test-netns clean install
 all: f2b-nft-set
 
 f2b-nft-set: f2b-nft-set.c
@@ -13,6 +13,9 @@ f2b-nft-set: f2b-nft-set.c
 
 test: all
 	sh tests/test-input.sh ./f2b-nft-set
+
+test-netns: all
+	sh tests/test-netns.sh ./f2b-nft-set
 
 install: all
 	install -o root -g root -m 0755 f2b-nft-set /usr/local/sbin/f2b-nft-set

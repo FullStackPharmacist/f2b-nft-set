@@ -8,8 +8,8 @@ address in an existing set over Netlink, using `libnftnl` and `libmnl`.
 Fail2ban's packaged nftables action runs `nft` for every ban and unban. To add
 one address, `nft` first loads the contents of all interval sets (sets that can
 hold ranges) in all tables, even unrelated ones. With large IP blocklists, that
-can take seconds. This helper sends the update straight to the kernel and never
-reads the ruleset.
+can take seconds. This helper sends the update straight to the kernel. It reads
+only the definition of the set it changes, never the contents of any set.
 
 Timings for one address on a Debian 13 system with large blocklists loaded:
 
@@ -59,15 +59,10 @@ Fail2ban normally runs as root.
 Tested so far on one Debian 13 x86-64 system. Run the tests below before
 relying on it elsewhere.
 
-> [!WARNING]
-> **Sets with `flags interval` are not supported.** The helper does not detect
-> them. Adding an address to one could create an open-ended range and block far
-> more than that address. Fail2ban's default sets do not use this flag. If you
-> customised yours, check that this output has no `flags interval` line:
->
-> ```sh
-> sudo nft -t list set inet f2b-table addr-set-sshd
-> ```
+Sets with `flags interval` (sets that can hold ranges) are **not supported**, and
+the helper refuses to change them. Adding a single address to one could create an
+open-ended range and block far more than that address. Fail2ban's default sets do
+not use this flag.
 
 ## Build and test
 
@@ -78,6 +73,14 @@ make test
 
 `make test` checks that invalid input is rejected with the right error, and
 changes no firewall state.
+
+To test real additions, deletions and the refusal of interval sets without
+touching your firewall, use temporary sets in a private network namespace. This
+needs `nft` and `unshare`:
+
+```sh
+sudo make test-netns
+```
 
 The live test modifies real Fail2ban sets and must run as root. Replace `sshd`
 with an active jail that already has both an IPv4 and an IPv6 set:
@@ -150,6 +153,7 @@ f2b-nft-set delete addr6-set-<jail> 2001:db8::1
   If you changed the table name, edit `F2B_TABLE` in `f2b-nft-set.c`.
 - Accepts one literal IPv4 or IPv6 host address. Rejects CIDR, ranges,
   hostnames and zone IDs. The address family must match the set name.
+- Refuses sets with `flags interval`, for both adding and deleting.
 - Succeeds only when the kernel acknowledges the change. Invalid arguments,
   missing sets, duplicate adds, missing deletes, permission errors and other
   kernel errors exit nonzero with a message on stderr.
