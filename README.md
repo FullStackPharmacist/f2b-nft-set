@@ -11,8 +11,13 @@ hold ranges) in all tables, even unrelated ones. With large IP blocklists, that
 can take seconds. This helper sends the update straight to the kernel and never
 reads the ruleset.
 
-On one system with large blocklists loaded, a single `nft get element` took
-8.4 s, while this helper took 2 ms to add an address and 15 ms to delete it.
+Timings for one address on a Debian 13 system with large blocklists loaded:
+
+| Operation | `nft` 1.1.3 | `f2b-nft-set` |
+|---|---|---|
+| Add (ban) | 8.476 s | 0.002 s |
+| Delete (unban) | 7.940 s | 0.015 s |
+
 If your ruleset is small, you probably don't need this.
 
 This is a workaround for [Netfilter bug 1735][bug], which was still open and
