@@ -1,0 +1,165 @@
+# f2b-nft-set
+
+A small Fail2ban ban/unban helper for nftables. It adds or removes **one** host
+address in an existing set over Netlink, using `libnftnl` and `libmnl`.
+
+## Why
+
+Fail2ban's packaged nftables action runs `nft` for every ban and unban. When the
+ruleset also contains very large sets, such as IP blocklists, `nft` can spend
+seconds loading them into its userspace cache just to change one address. This
+helper sends the update straight to the kernel and never reads the ruleset.
+
+On one system with large blocklists loaded, a single `nft get element` took
+8.4 s, while this helper took 2 ms to add an address and 15 ms to delete it.
+If your ruleset is small, you probably don't need this.
+
+This is a workaround. The better solution is for `nft` itself to stop loading
+every set when changing one element. To see whether your version of `nft` needs
+the helper, time the packaged operations with your large sets loaded (replace
+`sshd` with an active jail):
+
+```sh
+sudo bash -c 'time nft add element inet f2b-table addr-set-sshd "{ 192.0.2.242 }"'
+sudo bash -c 'time nft delete element inet f2b-table addr-set-sshd "{ 192.0.2.242 }"'
+```
+
+If both are fast, use Fail2ban's packaged action instead.
+
+It does **not** create or remove tables, sets, chains, counters or rules.
+Fail2ban still uses `nft` for those, so starting and stopping jails is not
+any faster.
+
+## Requirements
+
+- Linux with nftables, and Fail2ban using its `nftables` actions
+- Fail2ban's default names: table `inet f2b-table`, sets `addr-set-<jail>` and
+  `addr6-set-<jail>`
+- Sets that hold single addresses, as Fail2ban creates them by default
+- A C compiler, `make`, `pkg-config`, and the `libnftnl` and `libmnl` headers
+
+On Debian and derivatives:
+
+```sh
+sudo apt install build-essential pkg-config libnftnl-dev libmnl-dev
+```
+
+The helper needs the privileges to change nftables (`CAP_NET_ADMIN`).
+Fail2ban normally runs as root.
+
+Tested so far on one Debian 13 x86-64 system. Run the tests below before
+relying on it elsewhere.
+
+> [!WARNING]
+> **Sets with `flags interval` are not supported.** The helper does not detect
+> them. Adding an address to one could create an open-ended range and block far
+> more than that address. Fail2ban's default sets do not use this flag. If you
+> customised yours, check that this output has no `flags interval` line:
+>
+> ```sh
+> sudo nft -t list set inet f2b-table addr-set-sshd
+> ```
+
+## Build and test
+
+```sh
+make
+make test
+```
+
+`make test` checks that invalid input is rejected with the right error, and
+changes no firewall state.
+
+The live test modifies real Fail2ban sets and must run as root. Replace `sshd`
+with an active jail that already has both an IPv4 and an IPv6 set:
+
+```sh
+sudo sh tests/test-live.sh ./f2b-nft-set sshd
+```
+
+It uses reserved documentation addresses (`192.0.2.241` and `2001:db8::241`),
+checks add, delete, duplicate and missing-set outcomes, and cleans up. Results
+are checked through the kernel's replies, so it stays fast with large sets.
+
+To also confirm the added addresses with one `nft` lookup, which can be slow:
+
+```sh
+sudo VERIFY_NFT=1 sh tests/test-live.sh ./f2b-nft-set sshd
+```
+
+To time the helper alone:
+
+```sh
+sudo bash -c 'time ./f2b-nft-set add addr-set-sshd 192.0.2.242'
+sudo bash -c 'time ./f2b-nft-set delete addr-set-sshd 192.0.2.242'
+```
+
+## Install
+
+```sh
+sudo make install
+```
+
+This installs `/usr/local/sbin/f2b-nft-set`. Then tell Fail2ban to use it.
+
+If `/etc/fail2ban/action.d/nftables.local` does **not** exist:
+
+```sh
+sudo install -o root -g root -m 0644 nftables.local /etc/fail2ban/action.d/nftables.local
+```
+
+If it does exist, keep it and add these lines to its `[Definition]` section:
+
+```ini
+actionban = /usr/local/sbin/f2b-nft-set add <addr_set> <ip>
+actionunban = /usr/local/sbin/f2b-nft-set delete <addr_set> <ip>
+```
+
+Check that your jails pick up the helper, then restart Fail2ban:
+
+```sh
+sudo fail2ban-client -d | grep -F /usr/local/sbin/f2b-nft-set
+sudo systemctl restart fail2ban
+```
+
+Finally, test a ban and unban through Fail2ban and check its log for errors:
+
+```sh
+sudo fail2ban-client set sshd banip 192.0.2.242
+sudo fail2ban-client set sshd unbanip 192.0.2.242
+sudo tail /var/log/fail2ban.log
+```
+
+## Interface and behavior
+
+```text
+f2b-nft-set add    addr-set-<jail> 192.0.2.1
+f2b-nft-set delete addr6-set-<jail> 2001:db8::1
+```
+
+- Only works on `inet f2b-table` and sets named `addr-set-*` or `addr6-set-*`.
+  If you changed the table name, edit `F2B_TABLE` in `f2b-nft-set.c`.
+- Accepts one literal IPv4 or IPv6 host address. Rejects CIDR, ranges,
+  hostnames and zone IDs. The address family must match the set name.
+- Succeeds only when the kernel acknowledges the change. Invalid arguments,
+  missing sets, duplicate adds, missing deletes, permission errors and other
+  kernel errors exit nonzero with a message on stderr.
+- Gives up after 5 seconds without a kernel reply. The change may or may not
+  have been applied in that case.
+- Running it by hand does **not** create a ban record in Fail2ban. Use
+  `fail2ban-client` for actual bans.
+
+## Uninstall
+
+Remove the `actionban` and `actionunban` lines from
+`/etc/fail2ban/action.d/nftables.local` (or the whole file, if it contains
+nothing else), then:
+
+```sh
+sudo systemctl restart fail2ban
+sudo rm /usr/local/sbin/f2b-nft-set
+```
+
+## License
+
+GPL-2.0-or-later. See [LICENSE](LICENSE) and [LICENSE-NOTE.txt](LICENSE-NOTE.txt).

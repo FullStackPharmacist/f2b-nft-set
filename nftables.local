@@ -1,0 +1,8 @@
+# Local override of Fail2ban's packaged nftables action.
+# Uses direct Netlink updates for individual bans/unbans instead of nft.
+# Everything else stays as packaged in nftables.conf.
+
+[Definition]
+
+actionban = /usr/local/sbin/f2b-nft-set add <addr_set> <ip>
+actionunban = /usr/local/sbin/f2b-nft-set delete <addr_set> <ip>
