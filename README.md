@@ -16,7 +16,7 @@ Timings for one address on a Debian 13 system with large blocklists loaded:
 | Operation | `nft` 1.1.3 | `f2b-nft-set` |
 |---|---|---|
 | Add (ban) | 8.476 s | 0.002 s |
-| Delete (unban) | 7.940 s | 0.015 s |
+| Delete (unban) | 7.940 s | 0.028 s |
 
 If your ruleset is small, you probably don't need this.
 
