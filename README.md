@@ -5,19 +5,21 @@ address in an existing set over Netlink, using `libnftnl` and `libmnl`.
 
 ## Why
 
-Fail2ban's packaged nftables action runs `nft` for every ban and unban. When the
-ruleset also contains very large sets, such as IP blocklists, `nft` can spend
-seconds loading them into its userspace cache just to change one address. This
-helper sends the update straight to the kernel and never reads the ruleset.
+Fail2ban's packaged nftables action runs `nft` for every ban and unban. To add
+one address, `nft` first loads the contents of all interval sets (sets that can
+hold ranges) in all tables, even unrelated ones. With large IP blocklists, that
+can take seconds. This helper sends the update straight to the kernel and never
+reads the ruleset.
 
 On one system with large blocklists loaded, a single `nft get element` took
 8.4 s, while this helper took 2 ms to add an address and 15 ms to delete it.
 If your ruleset is small, you probably don't need this.
 
-This is a workaround. The better solution is for `nft` itself to stop loading
-every set when changing one element. To see whether your version of `nft` needs
-the helper, time the packaged operations with your large sets loaded (replace
-`sshd` with an active jail):
+This is a workaround for [Netfilter bug 1735][bug], which was still open and
+reproducible with nftables 1.1.7 in September 2026. The better solution is for
+`nft` itself to load only the sets it needs. To see whether your version of
+`nft` needs the helper, time the packaged operations with your large sets loaded
+(replace `sshd` with an active jail):
 
 ```sh
 sudo bash -c 'time nft add element inet f2b-table addr-set-sshd "{ 192.0.2.242 }"'
@@ -26,7 +28,9 @@ sudo bash -c 'time nft delete element inet f2b-table addr-set-sshd "{ 192.0.2.24
 
 If both are fast, use Fail2ban's packaged action instead.
 
-It does **not** create or remove tables, sets, chains, counters or rules.
+[bug]: https://bugzilla.netfilter.org/show_bug.cgi?id=1735
+
+The helper does **not** create or remove tables, sets, chains, counters or rules.
 Fail2ban still uses `nft` for those, so starting and stopping jails is not
 any faster.
 
