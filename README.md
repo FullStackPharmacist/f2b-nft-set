@@ -11,6 +11,7 @@ ban and unban actions with
 |---|---|---|
 | Ban | 8.476 s | 0.002 s |
 | Unban | 7.940 s | 0.028 s |
+
 (tested with `bash -c 'time ./f2b-nft-set add addr-set-<somejail> 192.0.2.242; time ./f2b-nft-set delete addr-set-<somejail> 192.0.2.242'`)
 
 ## How
