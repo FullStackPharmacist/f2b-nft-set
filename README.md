@@ -5,13 +5,13 @@ A simple Fail2ban helper that bans in milliseconds instead of seconds when huge 
 ## Why
 
 I run Fail2ban alongside large IP blocklists, and noticed that every ban and unban took about 8 seconds:
-
-| One address | `nft` 1.1.3 | `f2b-nft-set` |
-|---|---|---|
-| Ban | 8.476 s | 0.002 s |
-| Unban | 7.940 s | 0.028 s |
-
 The cause is a [known nftables issue](https://bugzilla.netfilter.org/show_bug.cgi?id=1735): to change one address, `nft` first loads every set that can hold ranges, even unrelated ones. This tool is a workaround until that is fixed.
+ban and unban actions with
+| | `nft` 1.1.3 | `f2b-nft-set` |
+|---|---|---|
+| Ban (`fail2ban-client set jellyfin-hostile banip 192.0.2.242`) | 8.476 s | 0.002 s |
+| Unban (`fail2ban-client set jellyfin-hostile unbanip 192.0.2.24`) | 7.940 s | 0.028 s |
+
 
 ## How
 
