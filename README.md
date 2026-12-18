@@ -9,9 +9,9 @@ The cause is a [known nftables issue](https://bugzilla.netfilter.org/show_bug.cg
 ban and unban actions with
 | | `nft` 1.1.3 | `f2b-nft-set` |
 |---|---|---|
-| Ban (`fail2ban-client set <somejail> banip 192.0.2.242`) | 8.476 s | 0.002 s |
-| Unban (`fail2ban-client set <somejail> unbanip 192.0.2.242`) | 7.940 s | 0.028 s |
-
+| Ban | 8.476 s | 0.002 s |
+| Unban | 7.940 s | 0.028 s |
+(tested with `bash -c 'time ./f2b-nft-set add addr-set-<somejail> 192.0.2.242; time ./f2b-nft-set delete addr-set-<somejail> 192.0.2.242'`)
 
 ## How
 
@@ -45,12 +45,12 @@ actionban = /usr/local/sbin/f2b-nft-set add <addr_set> <ip>
 actionunban = /usr/local/sbin/f2b-nft-set delete <addr_set> <ip>
 ```
 
-Restart Fail2ban, then try a ban (replace `sshd` with one of your jails) and check the log for errors:
+Restart Fail2ban, then try a ban (replace `<somejail>` with one of your jails) and check the log for errors:
 
 ```sh
 sudo systemctl restart fail2ban
-sudo fail2ban-client set sshd banip 192.0.2.242
-sudo fail2ban-client set sshd unbanip 192.0.2.242
+sudo fail2ban-client set <somejail> banip 192.0.2.242
+sudo fail2ban-client set <somejail> unbanip 192.0.2.242
 sudo tail /var/log/fail2ban.log
 ```
 
