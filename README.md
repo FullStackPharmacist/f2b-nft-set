@@ -9,8 +9,8 @@ The cause is a [known nftables issue](https://bugzilla.netfilter.org/show_bug.cg
 ban and unban actions with
 | | `nft` 1.1.3 | `f2b-nft-set` |
 |---|---|---|
-| Ban (`fail2ban-client set jellyfin-hostile banip 192.0.2.242`) | 8.476 s | 0.002 s |
-| Unban (`fail2ban-client set jellyfin-hostile unbanip 192.0.2.24`) | 7.940 s | 0.028 s |
+| Ban (`fail2ban-client set <somejail> banip 192.0.2.242`) | 8.476 s | 0.002 s |
+| Unban (`fail2ban-client set <somejail> unbanip 192.0.2.242`) | 7.940 s | 0.028 s |
 
 
 ## How
