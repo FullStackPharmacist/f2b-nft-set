@@ -4,15 +4,28 @@ A simple Fail2ban helper that bans in milliseconds instead of seconds when huge 
 
 ## Why
 
-I run Fail2ban alongside large IP blocklists, and noticed that every ban and unban took about 8 seconds:
+I run Fail2ban alongside large IP blocklists, and noticed that every ban and unban took about 8 seconds.
+
 The cause is a [known nftables issue](https://bugzilla.netfilter.org/show_bug.cgi?id=1735): to change one address, `nft` first loads every set that can hold ranges, even unrelated ones. This tool is a workaround until that is fixed.
-ban and unban actions with
+
+Time to ban and unban one address:
+
 | | `nft` 1.1.3 | `f2b-nft-set` |
 |---|---|---|
 | Ban | 8.476 s | 0.002 s |
 | Unban | 7.940 s | 0.028 s |
 
-(tested with `bash -c 'time ./f2b-nft-set add addr-set-<somejail> 192.0.2.242; time ./f2b-nft-set delete addr-set-<somejail> 192.0.2.242'`)
+To compare them on your system, replace `<somejail>` with one of your jails:
+
+```sh
+# nft
+sudo bash -c 'time nft add element inet f2b-table addr-set-<somejail> "{ 192.0.2.242 }"'
+sudo bash -c 'time nft delete element inet f2b-table addr-set-<somejail> "{ 192.0.2.242 }"'
+
+# f2b-nft-set
+sudo bash -c 'time ./f2b-nft-set add addr-set-<somejail> 192.0.2.242'
+sudo bash -c 'time ./f2b-nft-set delete addr-set-<somejail> 192.0.2.242'
+```
 
 ## How
 
