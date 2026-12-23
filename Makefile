@@ -2,6 +2,10 @@ CC ?= cc
 CFLAGS ?= -O2 -Wall -Wextra -Werror -std=c11
 CPPFLAGS ?=
 LDFLAGS ?=
+# Hardening: stack protection, checked libc calls, position-independent code
+# and read-only relocations. Kept separate so that setting CFLAGS keeps them.
+HARDEN_CFLAGS ?= -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fPIE
+HARDEN_LDFLAGS ?= -pie -Wl,-z,relro -Wl,-z,now
 LDLIBS = $(shell pkg-config --libs libnftnl libmnl)
 CFLAGS += $(shell pkg-config --cflags libnftnl libmnl)
 
@@ -9,7 +13,7 @@ CFLAGS += $(shell pkg-config --cflags libnftnl libmnl)
 all: f2b-nft-set
 
 f2b-nft-set: f2b-nft-set.c
-	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ $< $(LDFLAGS) $(LDLIBS)
+	$(CC) $(CPPFLAGS) $(HARDEN_CFLAGS) $(CFLAGS) -o $@ $< $(HARDEN_LDFLAGS) $(LDFLAGS) $(LDLIBS)
 
 test: all
 	sh tests/test-input.sh ./f2b-nft-set
